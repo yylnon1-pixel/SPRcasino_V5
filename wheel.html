@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wheel of Fortune</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #0f0f14;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .balance-label {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            color: #5e8fff;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin-bottom: 40px;
+        }
+
+        /* Указатель сверху */
+        .arrow {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; 
+            height: 0; 
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 35px solid #ff4b4b;
+            z-index: 10;
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));
+        }
+
+        #wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 8px solid #1b1f3a;
+            position: relative;
+            transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);
+            background: conic-gradient(
+                #1b1f3a 0deg 45deg, #2a2e5a 45deg 90deg,
+                #1b1f3a 90deg 135deg, #2a2e5a 135deg 180deg,
+                #1b1f3a 180deg 225deg, #2a2e5a 225deg 270deg,
+                #1b1f3a 270deg 315deg, #2a2e5a 315deg 360deg
+            );
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        .sector {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            padding-top: 25px;
+            font-size: 18px;
+            font-weight: bold;
+            transform-origin: 50% 50%;
+        }
+
+        .spin-btn {
+            padding: 18px 60px;
+            font-size: 22px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #5e8fff, #3a6cd9);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(94, 143, 255, 0.4);
+            transition: transform 0.1s;
+        }
+
+        .spin-btn:active {
+            transform: scale(0.95);
+        }
+
+        .spin-btn:disabled {
+            background: #444;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="balance-label">Баланс: <span id="balance">0</span> $</div>
+
+    <div class="wheel-container">
+        <div class="arrow"></div>
+        <div id="wheel">
+            <div class="sector" style="transform: rotate(22.5deg)">0$</div>
+            <div class="sector" style="transform: rotate(67.5deg)">2$</div>
+            <div class="sector" style="transform: rotate(112.5deg)">0$</div>
+            <div class="sector" style="transform: rotate(157.5deg)">5$</div>
+            <div class="sector" style="transform: rotate(202.5deg)">0$</div>
+            <div class="sector" style="transform: rotate(247.5deg)">0.5$</div>
+            <div class="sector" style="transform: rotate(292.5deg)">0$</div>
+            <div class="sector" style="transform: rotate(337.5deg)">10$</div>
+        </div>
+    </div>
+
+    <button class="spin-btn" id="spinBtn" onclick="spin()">КРУТИТЬ (1$)</button>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        // Кнопка назад для возврата в главное меню
+        tg.BackButton.show();
+        tg.BackButton.onClick(() => {
+            window.location.href = "index.html";
+        });
+
+        let balance = parseInt(localStorage.getItem("casino_balance")) || 1000;
+        let isSpinning = false;
+        
+        const wheel = document.getElementById('wheel');
+        const balanceDisplay = document.getElementById('balance');
+        const spinBtn = document.getElementById('spinBtn');
+
+        function updateUI() {
+            balanceDisplay.textContent = balance;
+            localStorage.setItem("casino_balance", balance);
+        }
+        updateUI();
+
+        function spin() {
+            if (isSpinning || balance < 1) {
+                if(balance < 1) tg.showAlert("Недостаточно средств!");
+                return;
+            }
+
+            isSpinning = true;
+            balance -= 1; 
+            updateUI();
+            spinBtn.disabled = true;
+            tg.HapticFeedback.impactOccurred('medium');
+
+            // Алгоритм казино (шанс проигрыша 90%)
+            const prizes = [
+                { angle: 22.5,  win: 0,   chance: 40 }, 
+                { angle: 112.5, win: 0,   chance: 20 }, 
+                { angle: 202.5, win: 0,   chance: 15 }, 
+                { angle: 292.5, win: 0,   chance: 15 }, 
+                { angle: 247.5, win: 0.5, chance: 7 },  
+                { angle: 67.5,  win: 2,   chance: 2.5 },
+                { angle: 157.5, win: 5,   chance: 0.4 },
+                { angle: 337.5, win: 10,  chance: 0.1 } 
+            ];
+
+            const random = Math.random() * 100;
+            let currentSum = 0;
+            let result = prizes[0];
+
+            for (let p of prizes) {
+                currentSum += p.chance;
+                if (random <= currentSum) {
+                    result = p;
+                    break;
+                }
+            }
+
+            // Рассчитываем вращение
+            const extraDegree = 360 - result.angle; 
+            const totalRotation = (360 * 8) + extraDegree; // 8 полных кругов
+
+            wheel.style.transition = 'transform 4s cubic-bezier(0.15, 0, 0.15, 1)';
+            wheel.style.transform = `rotate(${totalRotation}deg)`;
+
+            setTimeout(() => {
+                isSpinning = false;
+                spinBtn.disabled = false;
+                balance += result.win;
+                updateUI();
+                
+                // Фикс позиции для следующего вращения
+                wheel.style.transition = 'none';
+                wheel.style.transform = `rotate(${extraDegree}deg)`;
+
+                if (result.win > 0) {
+                    tg.showAlert(`Победа! Вы выиграли ${result.win}$`);
+                    tg.HapticFeedback.notificationOccurred('success');
+                } else {
+                    tg.HapticFeedback.notificationOccurred('error');
+                }
+            }, 4100);
+        }
+    </script>
+</body>
+</html>
